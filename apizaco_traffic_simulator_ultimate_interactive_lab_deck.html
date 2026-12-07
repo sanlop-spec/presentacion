@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apizaco Urban Traffic Simulator Ultimate — Lab Presentation</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Space Grotesk (Geometric Sans) & JetBrains Mono (Code/Math) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            blueprint: '#0b132b',
+            blueprintDark: '#060a17',
+            blueprintCard: 'rgba(16, 26, 56, 0.82)',
+            neonCyan: '#00f5d4',
+            neonOrange: '#ff6b35',
+            neonYellow: '#fee440',
+            neonPurple: '#9b5de5',
+          },
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 4s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-6px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060a17;
+      color: #f1f5f9;
+      user-select: none;
+    }
+
+    /* Engineering Blueprint Grid Background */
+    .blueprint-grid {
+      background-color: #0b132b;
+      background-image: 
+        linear-gradient(to right, rgba(0, 245, 212, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 245, 212, 0.055) 1px, transparent 1px),
+        linear-gradient(to right, rgba(155, 93, 229, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(155, 93, 229, 0.08) 1px, transparent 1px);
+      background-size: 25px 25px, 25px 25px, 125px 125px, 125px 125px;
+      animation: gridPan 40s linear infinite;
+    }
+
+    @keyframes gridPan {
+      0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+      100% { background-position: 125px 125px, 125px 125px, 125px 125px, 125px 125px; }
+    }
+
+    /* Slide Transitions */
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 4.5rem 2.5rem 5rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(24px) scale(0.98);
+      transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Glassmorphism Tech Cards */
+    .tech-card {
+      background: rgba(13, 22, 48, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 245, 212, 0.22);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      border-radius: 1rem;
+    }
+
+    .tech-card-orange {
+      border-color: rgba(255, 107, 53, 0.35);
+      box-shadow: 0 10px 30px -10px rgba(255, 107, 53, 0.15);
+    }
+
+    .tech-card-purple {
+      border-color: rgba(155, 93, 229, 0.35);
+      box-shadow: 0 10px 30px -10px rgba(155, 93, 229, 0.15);
+    }
+
+    /* Custom Range Slider */
+    input[type=range].neon-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent;
+    }
+    input[type=range].neon-slider::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 8px;
+      cursor: pointer;
+      background: #1e293b;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 245, 212, 0.3);
+    }
+    input[type=range].neon-slider::-webkit-slider-thumb {
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: #00f5d4;
+      cursor: pointer;
+      -webkit-appearance: none;
+      margin-top: -8px;
+      box-shadow: 0 0 12px #00f5d4;
+      transition: transform 0.15s ease;
+    }
+    input[type=range].neon-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    /* SVG Dash Flow Animation */
+    .flow-dash {
+      stroke-dasharray: 8 6;
+      animation: dashMove 1.2s linear infinite;
+    }
+    .flow-dash-fast {
+      stroke-dasharray: 10 5;
+      animation: dashMove 0.5s linear infinite;
+    }
+    .flow-dash-jammed {
+      stroke-dasharray: 4 8;
+      animation: dashMove 3.5s linear infinite;
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -28; }
+    }
+
+    /* Glow Text */
+    .glow-cyan { text-shadow: 0 0 18px rgba(0, 245, 212, 0.45); }
+    .glow-orange { text-shadow: 0 0 18px rgba(255, 107, 53, 0.45); }
+    .glow-yellow { text-shadow: 0 0 18px rgba(254, 228, 64, 0.4); }
+
+    /* Custom Scrollbar for inner boxes */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(11, 19, 43, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 245, 212, 0.3); border-radius: 4px; }
+  </style>
+</head>
+<body class="blueprint-grid font-sans antialiased">
+
+  <!-- Interactive Node Network Canvas Background -->
+  <canvas id="bgNetworkCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-45"></canvas>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-0 left-0 right-0 z-40 px-4 md:px-8 py-3 flex items-center justify-between bg-blueprintDark/80 backdrop-blur-md border-b border-neonCyan/20">
+    <div class="flex items-center gap-3">
+      <span class="inline-flex h-3 w-3 rounded-full bg-neonCyan animate-ping"></span>
+      <span class="font-mono text-xs md:text-sm font-bold tracking-wider text-neonCyan">
+        APIZACO_TRAFFIC_SIM <span class="text-slate-400 font-normal hidden sm:inline">// LAB_DECK_v2.4</span>
+      </span>
+    </div>
+
+    <!-- Center Slide Quick Selector Pills -->
+    <div id="slidePills" class="hidden lg:flex items-center gap-1.5">
+      <!-- Generated via JS -->
+    </div>
+
+    <!-- Discreet Speaker Pacing Timer Badge -->
+    <div class="flex items-center gap-3">
+      <div id="timeBlockBadge" class="font-mono text-xs px-3 py-1.5 rounded-lg bg-slate-900/90 border border-neonYellow/40 text-neonYellow flex items-center gap-2 shadow-sm">
+        <i class="fa-regular fa-clock text-neonYellow"></i>
+        <span id="timeBlockText">Bloque: 0:00 - 1:30</span>
+      </div>
+      <div class="font-mono text-xs text-slate-400 hidden sm:block">
+        <span id="slideCounter" class="text-white font-bold">01</span> / 07
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN PRESENTATION VIEWPORT -->
+  <main id="deckContainer" class="relative w-full h-full z-10">
+
+    <!-- =====================================================================
+         SLIDE 1: GANCHO DETONADOR (0:00 - 1:30)
+         ===================================================================== -->
+    <section class="slide active" data-time="Bloque 1: 0:00 - 1:30 (Gancho)" data-title="Gancho">
+      <div class="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-auto">
+        
+        <!-- Left Provocative Question -->
+        <div class="lg:col-span-7 space-y-6 text-left">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neonOrange/15 border border-neonOrange/40 text-neonOrange font-mono text-xs font-semibold">
+            <i class="fa-solid fa-bolt"></i> HIPÓTESIS CONTRAINTUITIVA // TEORÍA DE GRAFOS
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl lg:text-6xl font-bold leading-tight tracking-tight text-white">
+            ¿Y si construir una calle nueva en <span class="text-neonCyan glow-cyan">Apizaco</span> hiciera que <span class="text-neonOrange glow-orange underline decoration-neonOrange/60 underline-offset-8">TODOS</span> llegaran más tarde?
+          </h1>
+
+          <p class="text-base sm:text-xl text-slate-300 font-normal leading-relaxed border-l-4 border-neonPurple pl-4">
+            Ingeniería, Teoría de Grafos y Simulación Urbana en Tiempo Real: cómo modelar el caos vehicular antes de romper un solo metro de pavimento.
+          </p>
+
+          <div class="pt-2 flex flex-wrap items-center gap-4 font-mono text-xs text-slate-400">
+            <span class="px-3 py-1.5 rounded bg-slate-900/90 border border-slate-700 text-neonCyan">
+              <i class="fa-solid fa-code mr-1"></i> TypeScript + HTML5 Canvas
+            </span>
+            <span class="px-3 py-1.5 rounded bg-slate-900/90 border border-slate-700 text-neonYellow">
+              <i class="fa-solid fa-square-root-variable mr-1"></i> Función BPR &amp; Nash Equilibrium
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Animated Graph Jam Simulation -->
+        <div class="lg:col-span-5">
+          <div class="tech-card p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-3 mb-3">
+              <span class="font-mono text-xs text-neonCyan flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-neonOrange animate-ping"></span>
+                LIVE_GRAPH_ANOMALY.sim
+              </span>
+              <span class="font-mono text-xs text-neonOrange font-bold">SATURACIÓN: 94%</span>
+            </div>
+
+            <!-- Interactive Mini Canvas of Cars Jamming in a Graph -->
+            <canvas id="hookGraphCanvas" class="w-full h-64 rounded-lg bg-blueprintDark/90 border border-slate-800"></canvas>
+
+            <div class="mt-3 flex items-center justify-between font-mono text-xs text-slate-400">
+              <span>Nodos: La Maquinita &rarr; Centro</span>
+              <span class="text-neonYellow"><i class="fa-solid fa-triangle-exclamation"></i> Cuello de botella</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SLIDE 2: EL CAOS REAL - CONTEXTO APIZACO (1:30 - 3:00)
+         ===================================================================== -->
+    <section class="slide" data-time="Bloque 2: 1:30 - 3:00 (Contexto)" data-title="Apizaco">
+      <div class="max-w-6xl w-full space-y-6 my-auto">
+        
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs text-neonCyan uppercase tracking-widest">// 02. DIAGNÓSTICO DE TOPOLOGÍA URBANA</span>
+            <h2 class="text-3xl sm:text-4xl font-bold text-white mt-1">
+              El Caos Real: <span class="text-neonCyan">11 Nodos Críticos</span> de Apizaco
+            </h2>
+          </div>
+          <div class="font-mono text-xs px-3 py-2 rounded-lg bg-neonPurple/15 border border-neonPurple/40 text-neonPurple">
+            <i class="fa-solid fa-network-wired mr-1"></i> Grafo Dirigido Ponderado G = (V, E)
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          
+          <!-- Schematic Interactive Map of Apizaco's 11 Nodes -->
+          <div class="lg:col-span-7 tech-card p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-xs text-slate-300">MAPA ESQUEMÁTICO DE NODOS VIALES (Haz clic en un nodo)</span>
+              <span id="selectedNodeLabel" class="font-mono text-xs text-neonYellow font-bold">Nodo: Rotonda La Maquinita</span>
+            </div>
+
+            <svg id="apizacoMapSvg" viewBox="0 0 600 330" class="w-full h-64 sm:h-72 bg-blueprintDark/90 rounded-xl border border-slate-800">
+              <!-- Grid lines inside SVG -->
+              <g stroke="rgba(0,245,212,0.07)" stroke-width="1">
+                <line x1="0" y1="80" x2="600" y2="80" />
+                <line x1="0" y1="165" x2="600" y2="165" />
+                <line x1="0" y1="250" x2="600" y2="250" />
+                <line x1="150" y1="0" x2="150" y2="330" />
+                <line x1="300" y1="0" x2="300" y2="330" />
+                <line x1="450" y1="0" x2="450" y2="330" />
+              </g>
+
+              <!-- Edges (Arterias viales) -->
+              <g stroke-linecap="round">
+                <!-- Blvd 16 de Septiembre -->
+                <line x1="80" y1="165" x2="210" y2="165" stroke="#00f5d4" stroke-width="5" class="flow-dash" />
+                <line x1="210" y1="165" x2="350" y2="165" stroke="#ff6b35" stroke-width="6" class="flow-dash-jammed" />
+                <line x1="350" y1="165" x2="510" y2="165" stroke="#00f5d4" stroke-width="4" class="flow-dash" />
+                
+                <!-- Av. Juárez & Cuauhtémoc -->
+                <line x1="210" y1="60" x2="210" y2="165" stroke="#9b5de5" stroke-width="4" class="flow-dash" />
+                <line x1="210" y1="165" x2="210" y2="275" stroke="#fee440" stroke-width="5" class="flow-dash" />
+                
+                <!-- Libramiento / Periférico -->
+                <path d="M 80 165 Q 140 50 210 60 T 380 65 T 510 165" fill="none" stroke="#00f5d4" stroke-width="3" opacity="0.6" class="flow-dash-fast" />
+                <path d="M 80 165 Q 140 280 210 275 T 390 270 T 510 165" fill="none" stroke="#9b5de5" stroke-width="3" opacity="0.6" class="flow-dash" />
+
+                <!-- Conexiones internas -->
+                <line x1="350" y1="165" x2="380" y2="65" stroke="#00f5d4" stroke-width="3" />
+                <line x1="350" y1="165" x2="390" y2="270" stroke="#ff6b35" stroke-width="4" class="flow-dash-jammed" />
+                <line x1="130" y1="100" x2="210" y2="165" stroke="#fee440" stroke-width="3" />
+                <line x1="440" y1="115" x2="350" y2="165" stroke="#00f5d4" stroke-width="3" />
+              </g>
+
+              <!-- 11 Critical Nodes -->
+              <g id="apizacoNodesGroup" class="cursor-pointer font-mono text-[10px]">
+                <!-- N1: Entrada Yauhquemehcan -->
+                <g class="apizaco-node" data-name="N1: Acceso Poniente / Yauhquemehcan" data-load="Flujo Medio (v/c = 0.55)">
+                  <circle cx="80" cy="165" r="9" fill="#0b132b" stroke="#00f5d4" stroke-width="3" />
+                  <text x="50" y="148" fill="#94a3b8">N1: Acceso</text>
+                </g>
+                <!-- N2: La Maquinita (CRITICAL HUB) -->
+                <g class="apizaco-node" data-name="N2: Rotonda La Maquinita (Nodo Crítico)" data-load="Saturación Alta (v/c = 0.96)">
+                  <circle cx="210" cy="165" r="14" fill="#ff6b35" stroke="#fee440" stroke-width="3" />
+                  <circle cx="210" cy="165" r="20" fill="none" stroke="#ff6b35" stroke-width="1.5" class="animate-ping" />
+                  <text x="155" y="142" fill="#fee440" font-weight="bold">N2: LA MAQUINITA</text>
+                </g>
+                <!-- N3: Av. Juárez Norte -->
+                <g class="apizaco-node" data-name="N3: Av. Juárez Norte / Zona Hospitales" data-load="Flujo Moderado (v/c = 0.62)">
+                  <circle cx="210" cy="60" r="8" fill="#0b132b" stroke="#9b5de5" stroke-width="3" />
+                  <text x="175" y="45" fill="#cbd5e1">N3: Av. Juárez N</text>
+                </g>
+                <!-- N4: 16 de Septiembre Centro -->
+                <g class="apizaco-node" data-name="N4: Blvd. 16 de Septiembre &amp; Morelos" data-load="Cuello de Botella (v/c = 0.91)">
+                  <circle cx="350" cy="165" r="11" fill="#ff6b35" stroke="#ffffff" stroke-width="2" />
+                  <text x="310" y="146" fill="#ff6b35" font-weight="bold">N4: 16 de Sept.</text>
+                </g>
+                <!-- N5: Parque Cuauhtémoc -->
+                <g class="apizaco-node" data-name="N5: Centro / Parque Cuauhtémoc" data-load="Alta densidad transporte público">
+                  <circle cx="210" cy="275" r="9" fill="#0b132b" stroke="#fee440" stroke-width="3" />
+                  <text x="165" y="298" fill="#cbd5e1">N5: Centro</text>
+                </g>
+                <!-- N6: Terminal / Estación -->
+                <g class="apizaco-node" data-name="N6: Zona Ferrocarrilera / Mercado" data-load="Paradas de combis (PCU alto)">
+                  <circle cx="390" cy="270" r="9" fill="#0b132b" stroke="#ff6b35" stroke-width="3" />
+                  <text x="355" y="295" fill="#cbd5e1">N6: Mercado</text>
+                </g>
+                <!-- N7: Libramiento Norte -->
+                <g class="apizaco-node" data-name="N7: Libramiento Apizaco Norte" data-load="Vía rápida (v/c = 0.40)">
+                  <circle cx="380" cy="65" r="8" fill="#0b132b" stroke="#00f5d4" stroke-width="3" />
+                  <text x="345" y="48" fill="#cbd5e1">N7: Lib. Norte</text>
+                </g>
+                <!-- N8: Salida Huamantla -->
+                <g class="apizaco-node" data-name="N8: Salida Oriente / Corredor Huamantla" data-load="Flujo fluido (v/c = 0.48)">
+                  <circle cx="510" cy="165" r="9" fill="#0b132b" stroke="#00f5d4" stroke-width="3" />
+                  <text x="475" y="148" fill="#94a3b8">N8: Oriente</text>
+                </g>
+                <!-- N9, N10, N11 Nodos Secundarios -->
+                <g class="apizaco-node" data-name="N9: Entronque Tetla" data-load="Carga pesada industrial">
+                  <circle cx="130" cy="100" r="7" fill="#0b132b" stroke="#fee440" stroke-width="2.5" />
+                  <text x="80" y="92" fill="#94a3b8">N9: Tetla</text>
+                </g>
+                <g class="apizaco-node" data-name="N10: Blvd. Emilio Sánchez Piedras" data-load="Intersección semaforizada">
+                  <circle cx="440" cy="115" r="7" fill="#0b132b" stroke="#00f5d4" stroke-width="2.5" />
+                  <text x="448" y="108" fill="#94a3b8">N10: S. Piedras</text>
+                </g>
+                <g class="apizaco-node" data-name="N11: Salida Tlaxcala / Chiautempan" data-load="Flujo continuo sur">
+                  <circle cx="300" cy="275" r="7" fill="#0b132b" stroke="#9b5de5" stroke-width="2.5" />
+                  <text x="275" y="302" fill="#94a3b8">N11: Sur</text>
+                </g>
+              </g>
+            </svg>
+
+            <div class="mt-2 flex items-center justify-between font-mono text-xs">
+              <span id="selectedNodeLoad" class="text-neonCyan">Estado: Saturación Alta (v/c = 0.96)</span>
+              <span class="text-slate-400">11 Nodos | 14 Aristas</span>
+            </div>
+          </div>
+
+          <!-- Comparison: Physical Reality vs Digital Twin -->
+          <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div class="tech-card tech-card-orange p-5 flex-1 flex flex-col justify-center">
+              <div class="flex items-center gap-3 mb-2">
+                <div class="w-10 h-10 rounded-lg bg-neonOrange/20 flex items-center justify-center text-neonOrange text-lg">
+                  <i class="fa-solid fa-road-barrier"></i>
+                </div>
+                <h3 class="font-bold text-lg text-white">Probar en el Mundo Real</h3>
+              </div>
+              <ul class="space-y-2 text-sm text-slate-300 font-mono">
+                <li><span class="text-neonOrange">✖ Costo:</span> Millones de pesos en obra civil</li>
+                <li><span class="text-neonOrange">✖ Riesgo:</span> Colapsar la ciudad semanas</li>
+                <li><span class="text-neonOrange">✖ Tiempo:</span> Meses para medir resultados</li>
+              </ul>
+            </div>
+
+            <div class="tech-card p-5 flex-1 flex flex-col justify-center">
+              <div class="flex items-center gap-3 mb-2">
+                <div class="w-10 h-10 rounded-lg bg-neonCyan/20 flex items-center justify-center text-neonCyan text-lg">
+                  <i class="fa-solid fa-microchip"></i>
+                </div>
+                <h3 class="font-bold text-lg text-white">Nuestro Gemelo Digital</h3>
+              </div>
+              <ul class="space-y-2 text-sm text-slate-300 font-mono">
+                <li><span class="text-neonCyan">✔ Costo:</span> $0.00 MXN (100% Web)</li>
+                <li><span class="text-neonCyan">✔ Control:</span> Cierres y accidentes a 1 clic</li>
+                <li><span class="text-neonCyan">✔ Velocidad:</span> Simulación en milisegundos</li>
+              </ul>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SLIDE 3: EL CEREBRO MATEMÁTICO - BPR INTERACTIVO (3:00 - 5:00)
+         ===================================================================== -->
+    <section class="slide" data-time="Bloque 3: 3:00 - 5:00 (Matemáticas)" data-title="Modelo BPR">
+      <div class="max-w-6xl w-full space-y-6 my-auto">
+        
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-2">
+          <div>
+            <span class="font-mono text-xs text-neonYellow uppercase tracking-widest">// 03. INGENIERÍA DE TRÁFICO &amp; FÍSICA COMPUTACIONAL</span>
+            <h2 class="text-3xl sm:text-4xl font-bold text-white mt-1">
+              El Cerebro Matemático: <span class="text-neonYellow glow-yellow">Ecuación BPR</span>
+            </h2>
+          </div>
+          <div class="font-mono text-sm px-4 py-2 rounded-lg bg-slate-900 border border-neonCyan/40 text-neonCyan">
+            t = t₀ · [ 1 + 0.15 · (v / c)⁴ ]
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          
+          <!-- Left: Live Interactive BPR Slider & Curve -->
+          <div class="lg:col-span-7 tech-card p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label for="vcSlider" class="font-mono text-xs sm:text-sm text-slate-300 font-bold">
+                  <i class="fa-solid fa-sliders text-neonCyan mr-1"></i> MUEVE LA SATURACIÓN VIAL (v / c):
+                </label>
+                <span id="vcValueBadge" class="font-mono text-base font-bold px-3 py-0.5 rounded bg-neonCyan/20 text-neonCyan">
+                  v/c = 0.80
+                </span>
+              </div>
+              
+              <input id="vcSlider" type="range" min="0" max="1.6" step="0.05" value="0.80" class="neon-slider my-3" />
+
+              <!-- Live Computed Metrics -->
+              <div class="grid grid-cols-3 gap-3 my-4 text-center font-mono">
+                <div class="p-3 rounded-lg bg-blueprintDark border border-slate-800">
+                  <div class="text-[11px] text-slate-400">TIEMPO BASE (t₀)</div>
+                  <div class="text-lg sm:text-xl font-bold text-white">10.0 min</div>
+                </div>
+                <div class="p-3 rounded-lg bg-blueprintDark border border-slate-800">
+                  <div class="text-[11px] text-slate-400">TIEMPO REAL (t)</div>
+                  <div id="bprTimeOutput" class="text-lg sm:text-xl font-bold text-neonYellow">10.6 min</div>
+                </div>
+                <div class="p-3 rounded-lg bg-blueprintDark border border-slate-800">
+                  <div class="text-[11px] text-slate-400">NIVEL SERVICIO</div>
+                  <div id="bprLosOutput" class="text-lg sm:text-xl font-bold text-neonCyan">LOS C</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic BPR Curve Canvas -->
+            <div class="relative">
+              <canvas id="bprCurveCanvas" class="w-full h-44 rounded-lg bg-blueprintDark/95 border border-slate-800"></canvas>
+              <span class="absolute bottom-2 right-3 font-mono text-[10px] text-slate-400">
+                Crecimiento exponencial a la 4ta potencia (v/c)⁴
+              </span>
+            </div>
+          </div>
+
+          <!-- Right: Nash vs Social Optimal & PCU Factors -->
+          <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+            
+            <!-- Nash vs Social -->
+            <div class="tech-card tech-card-purple p-5 space-y-3">
+              <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                <i class="fa-solid fa-chess-knight text-neonPurple"></i> Ruteo Dinámico Multi-Agente
+              </h3>
+              <div class="space-y-2 text-sm">
+                <div class="p-2.5 rounded bg-blueprintDark/80 border-l-2 border-neonOrange">
+                  <span class="font-mono font-bold text-neonOrange">Equilibrio de Nash:</span>
+                  <p class="text-slate-300 text-xs mt-0.5">Cada conductor elige su ruta más rápida de forma egoísta, saturando las avenidas principales.</p>
+                </div>
+                <div class="p-2.5 rounded bg-blueprintDark/80 border-l-2 border-neonCyan">
+                  <span class="font-mono font-bold text-neonCyan">Óptimo Social:</span>
+                  <p class="text-slate-300 text-xs mt-0.5">El sistema distribuye los flujos para minimizar el tiempo total de toda la ciudad.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- PCU Fleet -->
+            <div class="tech-card p-5 space-y-3">
+              <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                <i class="fa-solid fa-truck-moving text-neonYellow"></i> Flota Heterogénea (Factor PCU)
+              </h3>
+              <div class="grid grid-cols-3 gap-2 font-mono text-center text-xs">
+                <div class="p-2.5 rounded bg-blueprintDark border border-slate-800">
+                  <i class="fa-solid fa-car text-neonCyan text-lg mb-1"></i>
+                  <div class="text-white font-bold">Auto</div>
+                  <div class="text-neonCyan">1.0 PCU</div>
+                </div>
+                <div class="p-2.5 rounded bg-blueprintDark border border-slate-800">
+                  <i class="fa-solid fa-van-shuttle text-neonYellow text-lg mb-1"></i>
+                  <div class="text-white font-bold">Combi/Bus</div>
+                  <div class="text-neonYellow">2.2 PCU</div>
+                </div>
+                <div class="p-2.5 rounded bg-blueprintDark border border-slate-800">
+                  <i class="fa-solid fa-truck text-neonOrange text-lg mb-1"></i>
+                  <div class="text-white font-bold">Carga</div>
+                  <div class="text-neonOrange">3.0 PCU</div>
+                </div>
+              </div>
+              <p class="text-xs text-slate-400">
+                *Incluye paradas de ascenso/descenso de transporte público en nodos clave.
+              </p>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SLIDE 4: LA PARADOJA DE BRAESS - MINI SIMULADOR (5:00 - 6:30)
+         ===================================================================== -->
+    <section class="slide" data-time="Bloque 4: 5:00 - 6:30 (Paradoja Braess)" data-title="Braess">
+      <div class="max-w-6xl w-full space-y-6 my-auto">
+        
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs text-neonOrange uppercase tracking-widest">// 04. DEMOSTRACIÓN INTERACTIVA EN VIVO</span>
+            <h2 class="text-3xl sm:text-4xl font-bold text-white mt-1">
+              La Paradoja de Braess: <span class="text-neonOrange glow-orange">Más Calles = Más Tráfico</span>
+            </h2>
+          </div>
+
+          <!-- Interactive Toggle Button -->
+          <button id="toggleBraessBtn" class="px-5 py-3 rounded-xl font-mono text-sm font-bold transition-all duration-300 bg-neonCyan text-blueprintDark hover:scale-105 shadow-[0_0_20px_rgba(0,245,212,0.4)] flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-road"></i>
+            <span id="braessBtnText">CONSTRUIR BYPASS EXPRESS</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          
+          <!-- Interactive 4-Node Braess Graph -->
+          <div class="lg:col-span-7 tech-card p-5">
+            <div class="flex items-center justify-between font-mono text-xs mb-2">
+              <span class="text-slate-300">DEMANDA FIJA: <strong class="text-white">4,000 vehículos/hora</strong> (Origen &rarr; Destino)</span>
+              <span id="braessStatusTag" class="px-2.5 py-0.5 rounded bg-neonCyan/20 text-neonCyan font-bold">SIN BYPASS</span>
+            </div>
+
+            <svg id="braessSvg" viewBox="0 0 560 300" class="w-full h-64 sm:h-72 bg-blueprintDark/95 rounded-xl border border-slate-800">
+              <!-- Top Route: Origin -> A -> Dest -->
+              <line x1="80" y1="150" x2="280" y2="55" stroke="#00f5d4" stroke-width="5" class="flow-dash" />
+              <text x="135" y="85" fill="#00f5d4" font-family="JetBrains Mono" font-size="12" font-weight="bold">t = T / 100</text>
+              
+              <line x1="280" y1="55" x2="480" y2="150" stroke="#9b5de5" stroke-width="5" class="flow-dash" />
+              <text x="365" y="85" fill="#9b5de5" font-family="JetBrains Mono" font-size="12" font-weight="bold">t = 45 min (fijo)</text>
+
+              <!-- Bottom Route: Origin -> B -> Dest -->
+              <line x1="80" y1="150" x2="280" y2="245" stroke="#9b5de5" stroke-width="5" class="flow-dash" />
+              <text x="115" y="225" fill="#9b5de5" font-family="JetBrains Mono" font-size="12" font-weight="bold">t = 45 min (fijo)</text>
+
+              <line x1="280" y1="245" x2="480" y2="150" stroke="#00f5d4" stroke-width="5" class="flow-dash" />
+              <text x="365" y="225" fill="#00f5d4" font-family="JetBrains Mono" font-size="12" font-weight="bold">t = T / 100</text>
+
+              <!-- THE EXPRESS BYPASS (A -> B) Hidden by default -->
+              <g id="braessBypassEdge" class="opacity-0 transition-opacity duration-500">
+                <line x1="280" y1="55" x2="280" y2="245" stroke="#ff6b35" stroke-width="7" class="flow-dash-fast" />
+                <rect x="215" y="136" width="130" height="26" rx="6" fill="#0b132b" stroke="#ff6b35" stroke-width="2" />
+                <text x="280" y="153" text-anchor="middle" fill="#ff6b35" font-family="JetBrains Mono" font-size="11" font-weight="bold">BYPASS: t ≈ 0 min</text>
+              </g>
+
+              <!-- Nodes -->
+              <!-- Origin -->
+              <circle cx="80" cy="150" r="22" fill="#0b132b" stroke="#fee440" stroke-width="3" />
+              <text x="80" y="154" text-anchor="middle" fill="#fee440" font-family="JetBrains Mono" font-size="11" font-weight="bold">INICIO</text>
+
+              <!-- Node A -->
+              <circle cx="280" cy="55" r="20" fill="#0b132b" stroke="#00f5d4" stroke-width="3" />
+              <text x="280" y="59" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="12" font-weight="bold">NODO A</text>
+
+              <!-- Node B -->
+              <circle cx="280" cy="245" r="20" fill="#0b132b" stroke="#00f5d4" stroke-width="3" />
+              <text x="280" y="249" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="12" font-weight="bold">NODO B</text>
+
+              <!-- Dest -->
+              <circle cx="480" cy="150" r="22" fill="#0b132b" stroke="#fee440" stroke-width="3" />
+              <text x="480" y="154" text-anchor="middle" fill="#fee440" font-family="JetBrains Mono" font-size="11" font-weight="bold">META</text>
+            </svg>
+          </div>
+
+          <!-- Mathematical Proof Panel -->
+          <div class="lg:col-span-5 tech-card p-6 space-y-5" id="braessMathCard">
+            <div class="border-b border-slate-700 pb-3">
+              <span class="font-mono text-xs text-slate-400">TIEMPO PROMEDIO DE VIAJE POR CONDUCTOR</span>
+              <div class="flex items-baseline gap-3 mt-1">
+                <span id="braessTimeDisplay" class="font-mono text-5xl font-extrabold text-neonCyan glow-cyan">65 min</span>
+                <span id="braessDeltaDisplay" class="font-mono text-sm font-bold text-neonCyan">(Equilibrio base)</span>
+              </div>
+            </div>
+
+            <div id="braessExplanation" class="space-y-3 text-sm text-slate-300 leading-relaxed">
+              <p>
+                <strong class="text-white">Escenario Inicial (2 rutas):</strong> Los 4,000 autos se dividen 50% arriba y 50% abajo (2,000 cada una).
+              </p>
+              <div class="p-3 rounded-lg bg-blueprintDark font-mono text-xs text-neonCyan border border-slate-800">
+                Tiempo = (2000 / 100) + 45 = 20 + 45 = <strong>65 minutos</strong>
+              </div>
+              <p class="text-xs text-slate-400">
+                Haz clic en <span class="text-neonCyan font-bold">"CONSTRUIR BYPASS EXPRESS"</span> para ver qué ocurre cuando agregamos un puente súper rápido entre A y B.
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SLIDE 5: ARQUITECTURA & PROCESO DE INGENIERÍA (6:30 - 8:00)
+         ===================================================================== -->
+    <section class="slide" data-time="Bloque 5: 6:30 - 8:00 (Ingeniería)" data-title="Arquitectura">
+      <div class="max-w-6xl w-full space-y-6 my-auto">
+        
+        <div>
+          <span class="font-mono text-xs text-neonPurple uppercase tracking-widest">// 05. DETRÁS DE CÁMARAS: CÓDIGO, ARQUITECTURA Y DEVOPS</span>
+          <h2 class="text-3xl sm:text-4xl font-bold text-white mt-1">
+            Del Código a Producción: <span class="text-neonPurple">Ingeniería de Software</span>
+          </h2>
+        </div>
+
+        <!-- 4 Modular Architecture Pillars -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="tech-card p-5 space-y-2 hover:-translate-y-1 transition-transform">
+            <div class="text-neonCyan text-2xl"><i class="fa-solid fa-gauge-high"></i></div>
+            <h3 class="font-bold text-white text-base">Motor 60 FPS</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              TypeScript estricto + HTML5 Canvas 2D con cámara interactiva (Pan &amp; Zoom) y sprites vectoriales.
+            </p>
+          </div>
+
+          <div class="tech-card p-5 space-y-2 hover:-translate-y-1 transition-transform">
+            <div class="text-neonYellow text-2xl"><i class="fa-solid fa-traffic-light"></i></div>
+            <h3 class="font-bold text-white text-base">Semáforos Adaptativos</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Sincronización dinámica según longitud de cola en tiempo real vs. ciclos de tiempo fijo tradicionales.
+            </p>
+          </div>
+
+          <div class="tech-card p-5 space-y-2 hover:-translate-y-1 transition-transform">
+            <div class="text-neonPurple text-2xl"><i class="fa-solid fa-moon"></i></div>
+            <h3 class="font-bold text-white text-base">Ciclo Circadiano &amp; Night</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Modulación de demanda (06:00–22:00), modo nocturno cyberpunk con faros dinámicos y heatmap de fricción.
+            </p>
+          </div>
+
+          <div class="tech-card p-5 space-y-2 hover:-translate-y-1 transition-transform">
+            <div class="text-neonOrange text-2xl"><i class="fa-solid fa-file-csv"></i></div>
+            <h3 class="font-bold text-white text-base">Analítica Científica</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Exportación automatizada de reportes CSV con métricas de demora, densidad y Nivel de Servicio (LOS).
+            </p>
+          </div>
+        </div>
+
+        <!-- Animated CI/CD Pipeline Flow -->
+        <div class="tech-card p-6">
+          <div class="flex items-center justify-between mb-4">
+            <span class="font-mono text-xs font-bold text-neonCyan">
+              <i class="fa-solid fa-gears mr-1"></i> PIPELINE DE INTEGRACIÓN Y DESPLIEGUE CONTINUO (CI/CD)
+            </span>
+            <span class="font-mono text-xs text-slate-400">Automatizado con .github/workflows/deploy.yml</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center font-mono">
+            <!-- Step 1 -->
+            <div class="p-4 rounded-xl bg-blueprintDark border border-slate-700 relative">
+              <div class="text-xs text-slate-400 mb-1">01 // LOCAL DEV</div>
+              <div class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-code text-neonCyan"></i> Código TS + Vite
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">Arquitectura modular limpia</div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="p-4 rounded-xl bg-blueprintDark border border-slate-700 relative">
+              <div class="text-xs text-slate-400 mb-1">02 // VERSION CONTROL</div>
+              <div class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-brands fa-git-alt text-neonOrange"></i> Git Push &rarr; main
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">Commits semánticos verificados</div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="p-4 rounded-xl bg-blueprintDark border border-neonPurple/60 relative">
+              <div class="text-xs text-neonPurple mb-1">03 // AUTOMATION</div>
+              <div class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-robot text-neonPurple"></i> GitHub Actions
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">npm ci &amp; npm run build</div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="p-4 rounded-xl bg-blueprintDark border border-neonCyan shadow-[0_0_15px_rgba(0,245,212,0.2)] relative">
+              <div class="text-xs text-neonCyan mb-1">04 // PRODUCTION</div>
+              <div class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-globe text-neonCyan"></i> GitHub Pages Live
+              </div>
+              <div class="text-[11px] text-neonCyan mt-1">✔ Desplegado sin intervención</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SLIDE 6: VALIDACIÓN EXTERNA - 3 ENTREVISTAS (<1 MIN) (8:00 - 9:00)
+         ===================================================================== -->
+    <section class="slide" data-time="Bloque 6: 8:00 - 9:00 (Validación)" data-title="User Testing">
+      <div class="max-w-6xl w-full space-y-6 my-auto">
+        
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-2">
+          <div>
+            <span class="font-mono text-xs text-neonCyan uppercase tracking-widest">// 06. PRUEBAS DE CAMPO &amp; RETROALIMENTACIÓN REAL</span>
+            <h2 class="text-3xl sm:text-4xl font-bold text-white mt-1">
+              Validación Externa: <span class="text-neonCyan">User Testing (&lt; 1 min)</span>
+            </h2>
+          </div>
+          <div class="font-mono text-xs px-3 py-1.5 rounded bg-neonYellow/15 border border-neonYellow/40 text-neonYellow">
+            <i class="fa-solid fa-video mr-1"></i> 3 Entrevistas Rápidas con Usuarios Externos
+          </div>
+        </div>
+
+        <!-- 3 Field Testimonial / Video Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          
+          <!-- Tester 1 -->
+          <div class="tech-card p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-mono text-xs px-2.5 py-0.5 rounded bg-neonCyan/20 text-neonCyan font-bold">TESTER #01 // 0:48s</span>
+                <span class="font-mono text-xs text-slate-400">Compañero Externo</span>
+              </div>
+              
+              <!-- Video Placeholder / Link Box -->
+              <div class="rounded-xl bg-blueprintDark border border-slate-700 p-4 text-center space-y-2 relative group">
+                <div class="w-12 h-12 rounded-full bg-neonCyan/20 text-neonCyan flex items-center justify-center mx-auto text-lg group-hover:scale-110 transition-transform">
+                  <i class="fa-solid fa-play"></i>
+                </div>
+                <p class="font-mono text-xs text-white font-semibold">Clip de Validación #1</p>
+                <p class="text-[11px] text-slate-400">Reacción al cierre de calles en vivo</p>
+              </div>
+
+              <blockquote class="mt-4 text-sm text-slate-300 italic border-l-2 border-neonCyan pl-3">
+                "Impacta ver cómo al cerrar un solo nodo en La Maquinita, los carros buscan rutas alternas solos al instante."
+              </blockquote>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 font-mono text-xs text-neonCyan">
+              <strong>Insight:</strong> Claridad visual inmediata del impacto vial.
+            </div>
+          </div>
+
+          <!-- Tester 2 -->
+          <div class="tech-card tech-card-purple p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-mono text-xs px-2.5 py-0.5 rounded bg-neonPurple/20 text-neonPurple font-bold">TESTER #02 // 0:54s</span>
+                <span class="font-mono text-xs text-slate-400">Compañero Externo</span>
+              </div>
+              
+              <div class="rounded-xl bg-blueprintDark border border-slate-700 p-4 text-center space-y-2 relative group">
+                <div class="w-12 h-12 rounded-full bg-neonPurple/20 text-neonPurple flex items-center justify-center mx-auto text-lg group-hover:scale-110 transition-transform">
+                  <i class="fa-solid fa-play"></i>
+                </div>
+                <p class="font-mono text-xs text-white font-semibold">Clip de Validación #2</p>
+                <p class="text-[11px] text-slate-400">Evaluación de interfaz y modo nocturno</p>
+              </div>
+
+              <blockquote class="mt-4 text-sm text-slate-300 italic border-l-2 border-neonPurple pl-3">
+                "No parece tarea escolar, parece un software real de ingeniería de tránsito; el modo nocturno y los gráficos ayudan mucho."
+              </blockquote>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 font-mono text-xs text-neonPurple">
+              <strong>Insight:</strong> UX intuitiva sin necesidad de manual previo.
+            </div>
+          </div>
+
+          <!-- Tester 3 -->
+          <div class="tech-card tech-card-orange p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-mono text-xs px-2.5 py-0.5 rounded bg-neonOrange/20 text-neonOrange font-bold">TESTER #03 // 0:51s</span>
+                <span class="font-mono text-xs text-slate-400">Compañero Externo</span>
+              </div>
+              
+              <div class="rounded-xl bg-blueprintDark border border-slate-700 p-4 text-center space-y-2 relative group">
+                <div class="w-12 h-12 rounded-full bg-neonOrange/20 text-neonOrange flex items-center justify-center mx-auto text-lg group-hover:scale-110 transition-transform">
+                  <i class="fa-solid fa-play"></i>
+                </div>
+                <p class="font-mono text-xs text-white font-semibold">Clip de Validación #3</p>
+                <p class="text-[11px] text-slate-400">Sugerencia de mejora futura</p>
+              </div>
+
+              <blockquote class="mt-4 text-sm text-slate-300 italic border-l-2 border-neonOrange pl-3">
+                "Estaría increíble conectarlo con datos reales de Google Maps o agregar rutas específicas de combis de Apizaco."
+              </blockquote>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 font-mono text-xs text-neonOrange">
+              <strong>Insight:</strong> Idea directa para el Roadmap (Fase 2).
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SLIDE 7: DEMO EN VIVO Y MEJORA CONTINUA (9:00 - 10:00 + 5 MIN DEMO/Q&A)
+         ===================================================================== -->
+    <section class="slide" data-time="Bloque 7: 9:00 - 10:00 + 5m Demo" data-title="Demo & Q&A">
+      <div class="max-w-6xl w-full space-y-6 my-auto">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          
+          <!-- Left: Launch Terminal for Live Demo -->
+          <div class="lg:col-span-7 tech-card p-6 flex flex-col justify-between border-neonCyan/50">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-neonOrange"></span>
+                  <span class="w-3 h-3 rounded-full bg-neonYellow"></span>
+                  <span class="w-3 h-3 rounded-full bg-neonCyan"></span>
+                  <span class="font-mono text-xs text-slate-400 ml-2">bash — live-demo-launcher</span>
+                </div>
+                <span class="font-mono text-xs text-neonCyan">STATUS: READY</span>
+              </div>
+
+              <div class="font-mono text-xs sm:text-sm space-y-2 text-slate-300 bg-blueprintDark p-4 rounded-xl border border-slate-800">
+                <p><span class="text-neonCyan">$</span> git status <span class="text-slate-500"># On branch main (up to date)</span></p>
+                <p><span class="text-neonCyan">$</span> ./deploy-check --target=github-pages</p>
+                <p class="text-neonCyan">✔ Canvas Engine: 60 FPS | 11 Nodes Loaded</p>
+                <p class="text-neonYellow">✔ Modules: BPR, Adaptive Signals, Braess, CSV Export</p>
+                <p class="text-white pt-1 animate-pulse">&gt; Listo para ejecución en tiempo real...</p>
+              </div>
+            </div>
+
+            <div class="mt-6 flex flex-col sm:flex-row items-center gap-4">
+              <a href="https://sanlop-spec.github.io/trafico/" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto flex-1 py-4 px-6 rounded-xl bg-neonCyan text-blueprintDark font-mono font-extrabold text-sm sm:text-base text-center hover:scale-[1.02] transition-transform shadow-[0_0_25px_rgba(0,245,212,0.45)] flex items-center justify-center gap-3">
+                <i class="fa-solid fa-rocket"></i>
+                EJECUTAR SIMULACIÓN EN VIVO
+              </a>
+
+              <!-- Interactive 5-Minute Demo/Q&A Countdown Timer -->
+              <div class="w-full sm:w-auto flex items-center justify-between sm:justify-center gap-3 px-4 py-3 rounded-xl bg-blueprintDark border border-neonYellow/40 font-mono">
+                <div>
+                  <div class="text-[10px] text-slate-400">CRONÓMETRO 5 MIN</div>
+                  <div id="demoTimerDisplay" class="text-xl font-bold text-neonYellow">05:00</div>
+                </div>
+                <button id="demoTimerBtn" class="px-3 py-1.5 rounded-lg bg-neonYellow/20 text-neonYellow hover:bg-neonYellow/30 text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-play"></i>
+                </button>
+                <button id="demoTimerReset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-xs cursor-pointer" title="Reiniciar">
+                  <i class="fa-solid fa-rotate-right"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Discussion Triggers for Continuous Improvement -->
+          <div class="lg:col-span-5 tech-card tech-card-purple p-6 flex flex-col justify-between space-y-4">
+            <div>
+              <span class="font-mono text-xs text-neonPurple font-bold uppercase tracking-wider">
+                // SESIÓN DE PREGUNTAS Y MEJORA CONTINUA
+              </span>
+              <h3 class="text-2xl font-bold text-white mt-1">
+                ¿Cómo lo llevamos al siguiente nivel?
+              </h3>
+              <p class="text-xs text-slate-400 mt-1">
+                Disparadores de evolución técnica para el proyecto:
+              </p>
+            </div>
+
+            <div class="space-y-3">
+              <div class="p-3.5 rounded-xl bg-blueprintDark/90 border border-slate-800 hover:border-neonCyan/50 transition-colors">
+                <div class="font-mono text-xs font-bold text-neonCyan flex items-center gap-2">
+                  <i class="fa-solid fa-brain"></i> 01. Inteligencia Artificial (RL)
+                </div>
+                <p class="text-xs text-slate-300 mt-1">
+                  Entrenar agentes con Reinforcement Learning para que los semáforos aprendan patrones de hora pico solos.
+                </p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-blueprintDark/90 border border-slate-800 hover:border-neonYellow/50 transition-colors">
+                <div class="font-mono text-xs font-bold text-neonYellow flex items-center gap-2">
+                  <i class="fa-solid fa-satellite-dish"></i> 02. Telemetría GPS &amp; OpenStreetMap
+                </div>
+                <p class="text-xs text-slate-300 mt-1">
+                  Importar geometría vial real de todo Tlaxcala y alimentar tasas de llegada con APIs de tráfico en vivo.
+                </p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-blueprintDark/90 border border-slate-800 hover:border-neonOrange/50 transition-colors">
+                <div class="font-mono text-xs font-bold text-neonOrange flex items-center gap-2">
+                  <i class="fa-solid fa-bus"></i> 03. Carriles Exclusivos de Transporte
+                </div>
+                <p class="text-xs text-slate-300 mt-1">
+                  Evaluar el impacto de carriles confinados para combis/autobuses en Blvd. 16 de Septiembre.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION & PROGRESS BAR -->
+  <footer class="fixed bottom-0 left-0 right-0 z-40 bg-blueprintDark/90 backdrop-blur-md border-t border-slate-800">
+    <!-- Top Progress Line -->
+    <div class="w-full h-1 bg-slate-800">
+      <div id="progressBar" class="h-full bg-gradient-to-r from-neonCyan via-neonPurple to-neonOrange transition-all duration-300" style="width: 14.28%;"></div>
+    </div>
+
+    <div class="px-4 md:px-8 py-2.5 flex items-center justify-between">
+      <div class="font-mono text-xs text-slate-400 hidden sm:flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">&larr;</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">&rarr;</span>
+        <span>o</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">ESPACIO</span>
+        <span>para navegar</span>
+      </div>
+
+      <!-- Mobile/Tablet Slide Dots -->
+      <div id="mobileDots" class="flex lg:hidden items-center gap-2 mx-auto"></div>
+
+      <!-- Prev / Next Buttons -->
+      <div class="flex items-center gap-3 ml-auto sm:ml-0">
+        <button id="prevBtn" class="px-4 py-2 rounded-lg font-mono text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer">
+          <i class="fa-solid fa-chevron-left mr-1"></i> ANTERIOR
+        </button>
+        <button id="nextBtn" class="px-4 py-2 rounded-lg font-mono text-xs font-bold bg-neonCyan text-blueprintDark hover:bg-neonCyan/90 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer">
+          SIGUIENTE <i class="fa-solid fa-chevron-right ml-1"></i>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- INTERACTIVE LOGIC -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // =========================================================================
+      // 1. SLIDE NAVIGATION ENGINE
+      // =========================================================================
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const totalSlides = slides.length;
+      let currentSlide = 0;
+
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const slideCounter = document.getElementById('slideCounter');
+      const timeBlockText = document.getElementById('timeBlockText');
+      const progressBar = document.getElementById('progressBar');
+      const slidePillsContainer = document.getElementById('slidePills');
+      const mobileDotsContainer = document.getElementById('mobileDots');
+
+      // Generate Quick Selector Pills & Mobile Dots
+      slides.forEach((slide, index) => {
+        const title = slide.getAttribute('data-title') || `Slide ${index + 1}`;
+        
+        // Desktop Pill
+        const pill = document.createElement('button');
+        pill.className = 'px-2.5 py-1 rounded font-mono text-[11px] transition-all cursor-pointer border border-transparent text-slate-400 hover:text-white';
+        pill.textContent = `0${index + 1}.${title}`;
+        pill.addEventListener('click', () => goToSlide(index));
+        slidePillsContainer.appendChild(pill);
+
+        // Mobile Dot
+        const dot = document.createElement('button');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-700 transition-all cursor-pointer';
+        dot.addEventListener('click', () => goToSlide(index));
+        mobileDotsContainer.appendChild(dot);
+      });
+
+      function goToSlide(index) {
+        if (index < 0 || index >= totalSlides) return;
+        currentSlide = index;
+
+        slides.forEach((s, i) => {
+          if (i === currentSlide) {
+            s.classList.add('active');
+          } else {
+            s.classList.remove('active');
+          }
+        });
+
+        // Update HUD Counters & Time Block
+        slideCounter.textContent = String(currentSlide + 1).padStart(2, '0');
+        timeBlockText.textContent = slides[currentSlide].getAttribute('data-time');
+        progressBar.style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+
+        // Update Buttons
+        prevBtn.disabled = currentSlide === 0;
+        nextBtn.disabled = currentSlide === totalSlides - 1;
+
+        // Update Pills
+        Array.from(slidePillsContainer.children).forEach((pill, i) => {
+          if (i === currentSlide) {
+            pill.className = 'px-2.5 py-1 rounded font-mono text-[11px] transition-all cursor-pointer bg-neonCyan/20 border border-neonCyan/50 text-neonCyan font-bold';
+          } else {
+            pill.className = 'px-2.5 py-1 rounded font-mono text-[11px] transition-all cursor-pointer border border-transparent text-slate-400 hover:text-white';
+          }
+        });
+
+        // Update Mobile Dots
+        Array.from(mobileDotsContainer.children).forEach((dot, i) => {
+          dot.className = i === currentSlide 
+            ? 'w-6 h-2.5 rounded-full bg-neonCyan transition-all cursor-pointer'
+            : 'w-2.5 h-2.5 rounded-full bg-slate-700 transition-all cursor-pointer';
+        });
+
+        // Trigger redraw on canvases when entering slides
+        if (currentSlide === 2) drawBprCurve(parseFloat(vcSlider.value));
+      }
+
+      prevBtn.addEventListener('click', () => goToSlide(currentSlide - 1));
+      nextBtn.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'BUTTON') {
+            e.preventDefault();
+            goToSlide(currentSlide + 1);
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentSlide - 1);
+        }
+      });
+
+      goToSlide(0);
+
+      // =========================================================================
+      // 2. AMBIENT INTERACTIVE BACKGROUND NODE NETWORK
+      // =========================================================================
+      const bgCanvas = document.getElementById('bgNetworkCanvas');
+      const bgCtx = bgCanvas.getContext('2d');
+      let particles = [];
+
+      function resizeBgCanvas() {
+        bgCanvas.width = window.innerWidth;
+        bgCanvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeBgCanvas);
+      resizeBgCanvas();
+
+      for (let i = 0; i < 45; i++) {
+        particles.push({
+          x: Math.random() * bgCanvas.width,
+          y: Math.random() * bgCanvas.height,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: Math.random() * 2 + 1.2,
+          color: i % 3 === 0 ? '#00f5d4' : (i % 3 === 1 ? '#9b5de5' : '#fee440')
+        });
+      }
+
+      function animateBgNetwork() {
+        bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+
+          if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
+          if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
+
+          bgCtx.beginPath();
+          bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          bgCtx.fillStyle = p.color;
+          bgCtx.fill();
+
+          for (let j = i + 1; j < particles.length; j++) {
+            const p2 = particles[j];
+            const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+            if (dist < 140) {
+              bgCtx.beginPath();
+              bgCtx.moveTo(p.x, p.y);
+              bgCtx.lineTo(p2.x, p2.y);
+              bgCtx.strokeStyle = `rgba(0, 245, 212, ${0.15 * (1 - dist / 140)})`;
+              bgCtx.lineWidth = 0.8;
+              bgCtx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(animateBgNetwork);
+      }
+      animateBgNetwork();
+
+      // =========================================================================
+      // 3. SLIDE 1: HOOK GRAPH ANIMATION (CARS JAMMING IN GRAPH)
+      // =========================================================================
+      const hookCanvas = document.getElementById('hookGraphCanvas');
+      const hookCtx = hookCanvas.getContext('2d');
+      
+      function resizeHookCanvas() {
+        const rect = hookCanvas.getBoundingClientRect();
+        hookCanvas.width = rect.width || 400;
+        hookCanvas.height = rect.height || 256;
+      }
+      resizeHookCanvas();
+      window.addEventListener('resize', resizeHookCanvas);
+
+      const hookCars = Array.from({ length: 18 }, (_, i) => ({
+        progress: (i / 18),
+        lane: i % 2 === 0 ? 'top' : 'bottom',
+        speed: 0.003 + Math.random() * 0.002
+      }));
+
+      function drawHookGraph() {
+        const w = hookCanvas.width;
+        const h = hookCanvas.height;
+        hookCtx.clearRect(0, 0, w, h);
+
+        const start = { x: 45, y: h / 2 };
+        const topNode = { x: w / 2, y: 48 };
+        const botNode = { x: w / 2, y: h - 48 };
+        const end = { x: w - 45, y: h / 2 };
+
+        // Draw Edges
+        hookCtx.lineWidth = 4;
+        // Top path (congested)
+        hookCtx.strokeStyle = 'rgba(255, 107, 53, 0.35)';
+        hookCtx.beginPath();
+        hookCtx.moveTo(start.x, start.y);
+        hookCtx.lineTo(topNode.x, topNode.y);
+        hookCtx.lineTo(end.x, end.y);
+        hookCtx.stroke();
+
+        // Bottom path
+        hookCtx.strokeStyle = 'rgba(0, 245, 212, 0.3)';
+        hookCtx.beginPath();
+        hookCtx.moveTo(start.x, start.y);
+        hookCtx.lineTo(botNode.x, botNode.y);
+        hookCtx.lineTo(end.x, end.y);
+        hookCtx.stroke();
+
+        // Shortcut Edge (Pulsing Orange)
+        hookCtx.strokeStyle = 'rgba(254, 228, 64, 0.6)';
+        hookCtx.setLineDash([5, 5]);
+        hookCtx.beginPath();
+        hookCtx.moveTo(topNode.x, topNode.y);
+        hookCtx.lineTo(botNode.x, botNode.y);
+        hookCtx.stroke();
+        hookCtx.setLineDash([]);
+
+        // Move & Draw Cars
+        hookCars.forEach((car) => {
+          // Slow down near bottleneck (progress 0.45 - 0.75)
+          const isBottleneck = car.progress > 0.42 && car.progress < 0.78;
+          car.progress += isBottleneck ? car.speed * 0.32 : car.speed;
+          if (car.progress > 1) car.progress = 0;
+
+          let cx, cy;
+          const p = car.progress;
+          if (p < 0.4) {
+            const t = p / 0.4;
+            cx = start.x + (topNode.x - start.x) * t;
+            cy = start.y + (topNode.y - start.y) * t;
+          } else if (p < 0.65) {
+            // Everyone takes the shortcut!
+            const t = (p - 0.4) / 0.25;
+            cx = topNode.x + (botNode.x - topNode.x) * t;
+            cy = topNode.y + (botNode.y - topNode.y) * t;
+          } else {
+            const t = (p - 0.65) / 0.35;
+            cx = botNode.x + (end.x - botNode.x) * t;
+            cy = botNode.y + (end.y - botNode.y) * t;
+          }
+
+          hookCtx.fillStyle = isBottleneck ? '#ff6b35' : '#00f5d4';
+          hookCtx.beginPath();
+          hookCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+          hookCtx.fill();
+        });
+
+        // Draw Nodes
+        [start, topNode, botNode, end].forEach((n, idx) => {
+          hookCtx.fillStyle = '#0b132b';
+          hookCtx.strokeStyle = idx === 1 || idx === 2 ? '#ff6b35' : '#00f5d4';
+          hookCtx.lineWidth = 3;
+          hookCtx.beginPath();
+          hookCtx.arc(n.x, n.y, 10, 0, Math.PI * 2);
+          hookCtx.fill();
+          hookCtx.stroke();
+        });
+
+        requestAnimationFrame(drawHookGraph);
+      }
+      drawHookGraph();
+
+      // =========================================================================
+      // 4. SLIDE 2: APIZACO 11 NODES INTERACTIVE INSPECTOR
+      // =========================================================================
+      const apizacoNodes = document.querySelectorAll('.apizaco-node');
+      const selectedNodeLabel = document.getElementById('selectedNodeLabel');
+      const selectedNodeLoad = document.getElementById('selectedNodeLoad');
+
+      apizacoNodes.forEach(node => {
+        node.addEventListener('click', () => {
+          const name = node.getAttribute('data-name');
+          const load = node.getAttribute('data-load');
+          selectedNodeLabel.textContent = name;
+          selectedNodeLoad.textContent = `Estado: ${load}`;
+        });
+      });
+
+      // =========================================================================
+      // 5. SLIDE 3: INTERACTIVE BPR EQUATION SLIDER & CURVE
+      // =========================================================================
+      const vcSlider = document.getElementById('vcSlider');
+      const vcValueBadge = document.getElementById('vcValueBadge');
+      const bprTimeOutput = document.getElementById('bprTimeOutput');
+      const bprLosOutput = document.getElementById('bprLosOutput');
+      const bprCanvas = document.getElementById('bprCurveCanvas');
+      const bprCtx = bprCanvas.getContext('2d');
+
+      function getLOS(vc) {
+        if (vc <= 0.35) return { grade: 'LOS A', color: '#00f5d4' };
+        if (vc <= 0.55) return { grade: 'LOS B', color: '#00f5d4' };
+        if (vc <= 0.75) return { grade: 'LOS C', color: '#fee440' };
+        if (vc <= 0.90) return { grade: 'LOS D', color: '#fee440' };
+        if (vc <= 1.00) return { grade: 'LOS E', color: '#ff6b35' };
+        return { grade: 'LOS F (COLAPSO)', color: '#ff6b35' };
+      }
+
+      function drawBprCurve(currentVc) {
+        const rect = bprCanvas.getBoundingClientRect();
+        bprCanvas.width = rect.width || 480;
+        bprCanvas.height = rect.height || 176;
+
+        const w = bprCanvas.width;
+        const h = bprCanvas.height;
+        const padL = 42, padR = 20, padT = 18, padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        bprCtx.clearRect(0, 0, w, h);
+
+        // Axes
+        bprCtx.strokeStyle = '#334155';
+        bprCtx.lineWidth = 1.5;
+        bprCtx.beginPath();
+        bprCtx.moveTo(padL, padT);
+        bprCtx.lineTo(padL, h - padB);
+        bprCtx.lineTo(w - padR, h - padB);
+        bprCtx.stroke();
+
+        // Labels
+        bprCtx.fillStyle = '#94a3b8';
+        bprCtx.font = '10px "JetBrains Mono"';
+        bprCtx.fillText('20m', 10, padT + 6);
+        bprCtx.fillText('10m', 10, h - padB);
+        bprCtx.fillText('v/c = 0', padL, h - 8);
+        bprCtx.fillText('v/c = 1.0', padL + (1.0 / 1.6) * plotW - 22, h - 8);
+        bprCtx.fillText('1.6', w - padR - 15, h - 8);
+
+        // Vertical Capacity Line (v/c = 1.0)
+        const capX = padL + (1.0 / 1.6) * plotW;
+        bprCtx.strokeStyle = 'rgba(255, 107, 53, 0.45)';
+        bprCtx.setLineDash([4, 4]);
+        bprCtx.beginPath();
+        bprCtx.moveTo(capX, padT);
+        bprCtx.lineTo(capX, h - padB);
+        bprCtx.stroke();
+        bprCtx.setLineDash([]);
+
+        // Plot BPR Curve (t0 = 10, max t displayed = 20)
+        bprCtx.strokeStyle = '#00f5d4';
+        bprCtx.lineWidth = 3;
+        bprCtx.beginPath();
+        for (let vc = 0; vc <= 1.6; vc += 0.02) {
+          const t = 10 * (1 + 0.15 * Math.pow(vc, 4));
+          const x = padL + (vc / 1.6) * plotW;
+          const normY = Math.min((t - 10) / 10, 1);
+          const y = (h - padB) - normY * plotH;
+          if (vc === 0) bprCtx.moveTo(x, y);
+          else bprCtx.lineTo(x, y);
+        }
+        bprCtx.stroke();
+
+        // Current Point Marker
+        const curT = 10 * (1 + 0.15 * Math.pow(currentVc, 4));
+        const curX = padL + (currentVc / 1.6) * plotW;
+        const curNormY = Math.min((curT - 10) / 10, 1);
+        const curY = (h - padB) - curNormY * plotH;
+
+        bprCtx.fillStyle = currentVc > 1.0 ? '#ff6b35' : '#fee440';
+        bprCtx.beginPath();
+        bprCtx.arc(curX, curY, 6, 0, Math.PI * 2);
+        bprCtx.fill();
+        bprCtx.strokeStyle = '#0b132b';
+        bprCtx.lineWidth = 2;
+        bprCtx.stroke();
+      }
+
+      vcSlider.addEventListener('input', () => {
+        const vc = parseFloat(vcSlider.value);
+        const t = 10 * (1 + 0.15 * Math.pow(vc, 4));
+        const los = getLOS(vc);
+
+        vcValueBadge.textContent = `v/c = ${vc.toFixed(2)}`;
+        bprTimeOutput.textContent = `${t.toFixed(1)} min`;
+        bprTimeOutput.style.color = los.color;
+        bprLosOutput.textContent = los.grade;
+        bprLosOutput.style.color = los.color;
+
+        drawBprCurve(vc);
+      });
+
+      drawBprCurve(0.80);
+
+      // =========================================================================
+      // 6. SLIDE 4: BRAESS'S PARADOX INTERACTIVE DEMO
+      // =========================================================================
+      const toggleBraessBtn = document.getElementById('toggleBraessBtn');
+      const braessBtnText = document.getElementById('braessBtnText');
+      const braessBypassEdge = document.getElementById('braessBypassEdge');
+      const braessStatusTag = document.getElementById('braessStatusTag');
+      const braessTimeDisplay = document.getElementById('braessTimeDisplay');
+      const braessDeltaDisplay = document.getElementById('braessDeltaDisplay');
+      const braessExplanation = document.getElementById('braessExplanation');
+      const braessMathCard = document.getElementById('braessMathCard');
+
+      let bypassBuilt = false;
+
+      toggleBraessBtn.addEventListener('click', () => {
+        bypassBuilt = !bypassBuilt;
+
+        if (bypassBuilt) {
+          // Activate Paradox
+          braessBypassEdge.classList.remove('opacity-0');
+          braessBypassEdge.classList.add('opacity-100');
+
+          toggleBraessBtn.className = 'px-5 py-3 rounded-xl font-mono text-sm font-bold transition-all duration-300 bg-neonOrange text-white hover:scale-105 shadow-[0_0_20px_rgba(255,107,53,0.5)] flex items-center gap-2 cursor-pointer';
+          braessBtnText.textContent = 'DEMOLER BYPASS (RESTAURAR)';
+
+          braessStatusTag.textContent = 'BYPASS ACTIVO (PARADOJA)';
+          braessStatusTag.className = 'px-2.5 py-0.5 rounded bg-neonOrange/20 text-neonOrange font-bold';
+
+          braessTimeDisplay.textContent = '80 min';
+          braessTimeDisplay.className = 'font-mono text-5xl font-extrabold text-neonOrange glow-orange';
+          braessDeltaDisplay.textContent = '(+15 min PEOR para todos)';
+          braessDeltaDisplay.className = 'font-mono text-sm font-bold text-neonOrange';
+
+          braessMathCard.classList.add('tech-card-orange');
+
+          braessExplanation.innerHTML = `
+            <p><strong class="text-neonOrange">¡Efecto Nash Egoísta!</strong> Todos los 4,000 autos eligen cruzar por el nuevo Bypass (Inicio &rarr; A &rarr; B &rarr; Meta) para ahorrar tiempo individualmente.</p>
+            <div class="p-3 rounded-lg bg-blueprintDark font-mono text-xs text-neonOrange border border-neonOrange/40">
+              Tiempo = (4000 / 100) + 0 + (4000 / 100) = 40 + 40 = <strong>80 minutos</strong>
+            </div>
+            <p class="text-xs text-slate-300">
+              Sin coordinación central, agregar capacidad vial empeoró el tráfico en un <strong>+23%</strong>.
+            </p>
+          `;
+        } else {
+          // Restore Equilibrium
+          braessBypassEdge.classList.remove('opacity-100');
+          braessBypassEdge.classList.add('opacity-0');
+
+          toggleBraessBtn.className = 'px-5 py-3 rounded-xl font-mono text-sm font-bold transition-all duration-300 bg-neonCyan text-blueprintDark hover:scale-105 shadow-[0_0_20px_rgba(0,245,212,0.4)] flex items-center gap-2 cursor-pointer';
+          braessBtnText.textContent = 'CONSTRUIR BYPASS EXPRESS';
+
+          braessStatusTag.textContent = 'SIN BYPASS';
+          braessStatusTag.className = 'px-2.5 py-0.5 rounded bg-neonCyan/20 text-neonCyan font-bold';
+
+          braessTimeDisplay.textContent = '65 min';
+          braessTimeDisplay.className = 'font-mono text-5xl font-extrabold text-neonCyan glow-cyan';
+          braessDeltaDisplay.textContent = '(Equilibrio base)';
+          braessDeltaDisplay.className = 'font-mono text-sm font-bold text-neonCyan';
+
+          braessMathCard.classList.remove('tech-card-orange');
+
+          braessExplanation.innerHTML = `
+            <p><strong class="text-white">Escenario Inicial (2 rutas):</strong> Los 4,000 autos se dividen 50% arriba y 50% abajo (2,000 cada una).</p>
+            <div class="p-3 rounded-lg bg-blueprintDark font-mono text-xs text-neonCyan border border-slate-800">
+              Tiempo = (2000 / 100) + 45 = 20 + 45 = <strong>65 minutos</strong>
+            </div>
+            <p class="text-xs text-slate-400">
+              Haz clic en <span class="text-neonCyan font-bold">"CONSTRUIR BYPASS EXPRESS"</span> para ver qué ocurre cuando agregamos un puente súper rápido entre A y B.
+            </p>
+          `;
+        }
+      });
+
+      // =========================================================================
+      // 7. SLIDE 7: 5-MINUTE DEMO & Q&A COUNTDOWN TIMER
+      // =========================================================================
+      const demoTimerDisplay = document.getElementById('demoTimerDisplay');
+      const demoTimerBtn = document.getElementById('demoTimerBtn');
+      const demoTimerReset = document.getElementById('demoTimerReset');
+
+      let demoSeconds = 300; // 5 minutes
+      let demoInterval = null;
+
+      function updateTimerUI() {
+        const mins = Math.floor(demoSeconds / 60);
+        const secs = demoSeconds % 60;
+        demoTimerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        if (demoSeconds <= 60) {
+          demoTimerDisplay.classList.remove('text-neonYellow');
+          demoTimerDisplay.classList.add('text-neonOrange');
+        } else {
+          demoTimerDisplay.classList.remove('text-neonOrange');
+          demoTimerDisplay.classList.add('text-neonYellow');
+        }
+      }
+
+      demoTimerBtn.addEventListener('click', () => {
+        if (demoInterval) {
+          clearInterval(demoInterval);
+          demoInterval = null;
+          demoTimerBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        } else {
+          demoTimerBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+          demoInterval = setInterval(() => {
+            if (demoSeconds > 0) {
+              demoSeconds--;
+              updateTimerUI();
+            } else {
+              clearInterval(demoInterval);
+              demoInterval = null;
+              demoTimerBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
+            }
+          }, 1000);
+        }
+      });
+
+      demoTimerReset.addEventListener('click', () => {
+        clearInterval(demoInterval);
+        demoInterval = null;
+        demoSeconds = 300;
+        demoTimerBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        updateTimerUI();
+      });
+    });
+  </script>
+</body>
+</html>
